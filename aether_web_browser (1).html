@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aether Web Browser</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome for Crisp Browser Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar for smooth browser aesthetics */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.35);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 0.55);
+        }
+        /* Hide scrollbar for tab bar while preserving scrollability */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Loading bar animation */
+        @keyframes loadingProgress {
+            0% { width: 0%; opacity: 1; }
+            50% { width: 70%; opacity: 1; }
+            100% { width: 100%; opacity: 0; }
+        }
+        .animate-loading {
+            animation: loadingProgress 0.7s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 h-screen w-screen overflow-hidden flex flex-col font-sans select-none">
+
+    <!-- ==================== BROWSER CHROME (TOP BAR) ==================== -->
+    <header class="bg-slate-950/95 border-b border-slate-800/80 flex flex-col shrink-0 z-20 shadow-lg">
+        
+        <!-- Tab Bar Row -->
+        <div class="flex items-center px-2 pt-2 gap-1.5 h-11">
+            <!-- Traffic Light Window Controls (Decorative) -->
+            <div class="hidden sm:flex items-center gap-2 px-2 mr-1">
+                <span class="w-3 h-3 rounded-full bg-rose-500/90 hover:bg-rose-400 transition"></span>
+                <span class="w-3 h-3 rounded-full bg-amber-400/90 hover:bg-amber-300 transition"></span>
+                <span class="w-3 h-3 rounded-full bg-emerald-500/90 hover:bg-emerald-400 transition"></span>
+            </div>
+
+            <!-- Scrollable Tabs Container -->
+            <div id="tabs-container" class="flex items-center gap-1 overflow-x-auto no-scrollbar flex-1 h-full">
+                <!-- Tabs injected by JS -->
+            </div>
+
+            <!-- New Tab Button -->
+            <button id="new-tab-btn" title="New Tab (Ctrl+T)" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0 mb-1">
+                <i class="fa-solid fa-plus text-sm"></i>
+            </button>
+        </div>
+
+        <!-- Navigation & Address Bar Row -->
+        <div class="flex items-center gap-2 px-3 py-2 bg-slate-900/90 border-t border-slate-800/50">
+            <!-- Navigation Controls -->
+            <div class="flex items-center gap-1 shrink-0">
+                <button id="btn-back" title="Back" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 disabled:opacity-30 disabled:pointer-events-none transition">
+                    <i class="fa-solid fa-arrow-left text-sm"></i>
+                </button>
+                <button id="btn-forward" title="Forward" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 disabled:opacity-30 disabled:pointer-events-none transition">
+                    <i class="fa-solid fa-arrow-right text-sm"></i>
+                </button>
+                <button id="btn-reload" title="Reload" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 transition">
+                    <i id="reload-icon" class="fa-solid fa-rotate-right text-sm"></i>
+                </button>
+                <button id="btn-home" title="Home" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 transition hidden sm:flex">
+                    <i class="fa-solid fa-house text-sm"></i>
+                </button>
+            </div>
+
+            <!-- Omnibox (Address / Search Bar) -->
+            <form id="address-form" class="flex-1 flex items-center relative group">
+                <div class="absolute left-3.5 text-slate-400 text-xs flex items-center gap-1.5 pointer-events-none">
+                    <i id="security-icon" class="fa-solid fa-shield-halved text-emerald-400"></i>
+                </div>
+                <input
+                    id="address-input"
+                    type="text"
+                    autocomplete="off"
+                    spellcheck="false"
+                    placeholder="Search the web or enter a URL (e.g., https://example.com)"
+                    class="w-full bg-slate-950/80 border border-slate-700/70 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 rounded-xl pl-9 pr-20 py-1.5 text-sm text-slate-100 placeholder-slate-500 outline-none transition"
+                />
+                <div class="absolute right-2 flex items-center gap-1">
+                    <button type="button" id="btn-bookmark" title="Bookmark this page" class="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-amber-400 hover:bg-slate-800 transition">
+                        <i id="bookmark-icon" class="fa-regular fa-star text-xs"></i>
+                    </button>
+                </div>
+            </form>
+
+            <!-- Right Utility Icons -->
+            <div class="flex items-center gap-1 shrink-0">
+                <button id="btn-toggle-bookmarks" title="Toggle Bookmarks Bar" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 transition">
+                    <i class="fa-solid fa-bookmark text-sm"></i>
+                </button>
+                <button id="btn-history" title="View History" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 transition">
+                    <i class="fa-solid fa-clock-rotate-left text-sm"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Bookmarks Bar -->
+        <div id="bookmarks-bar" class="flex items-center gap-1.5 px-3 py-1.5 bg-slate-900/60 border-t border-slate-800/40 overflow-x-auto no-scrollbar text-xs">
+            <!-- Bookmarks injected by JS -->
+        </div>
+
+        <!-- Animated Loading Progress Bar -->
+        <div class="h-0.5 w-full bg-transparent overflow-hidden">
+            <div id="loading-bar" class="h-full bg-gradient-to-r from-indigo-500 via-sky-400 to-emerald-400 w-0"></div>
+        </div>
+    </header>
+
+    <!-- ==================== VIEWPORT / CONTENT AREA ==================== -->
+    <main id="viewport" class="flex-1 relative bg-slate-950 overflow-hidden select-text">
+        <!-- Active page content (New Tab, History, Notes, or Live Iframe) rendered here -->
+    </main>
+
+    <!-- ==================== TOAST NOTIFICATION ==================== -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-slate-800 border border-slate-700 text-slate-100 px-4 py-2.5 rounded-xl shadow-2xl text-sm flex items-center gap-2.5 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none z-50">
+        <i id="toast-icon" class="fa-solid fa-circle-info text-indigo-400"></i>
+        <span id="toast-message">Notification</span>
+    </div>
+
+    <script>
+        /**
+         * Aether Web Browser Core Logic
+         * Manages tabs, navigation history, bookmarks, internal pages, and iframe rendering.
+         */
+
+        // Default Bookmarks
+        let bookmarks = JSON.parse(localStorage.getItem('aether_bookmarks')) || [
+            { title: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/Main_Page', icon: 'fa-solid fa-book-open', color: 'text-slate-300' },
+            { title: 'Example', url: 'https://example.com', icon: 'fa-solid fa-globe', color: 'text-sky-400' },
+            { title: 'Archive', url: 'https://archive.org', icon: 'fa-solid fa-landmark', color: 'text-amber-400' },
+            { title: 'Notes App', url: 'aether://notes', icon: 'fa-solid fa-note-sticky', color: 'text-emerald-400' },
+            { title: 'History', url: 'aether://history', icon: 'fa-solid fa-clock-rotate-left', color: 'text-indigo-400' }
+        ];
+
+        // Global History Log
+        let globalHistory = JSON.parse(localStorage.getItem('aether_history')) || [];
+
+        // Tabs State
+        let tabs = [];
+        let activeTabId = null;
+        let nextTabId = 1;
+        let showBookmarksBar = true;
+
+        // DOM Elements
+        const tabsContainer = document.getElementById('tabs-container');
+        const newTabBtn = document.getElementById('new-tab-btn');
+        const addressForm = document.getElementById('address-form');
+        const addressInput = document.getElementById('address-input');
+        const btnBack = document.getElementById('btn-back');
+        const btnForward = document.getElementById('btn-forward');
+        const btnReload = document.getElementById('btn-reload');
+        const reloadIcon = document.getElementById('reload-icon');
+        const btnHome = document.getElementById('btn-home');
+        const btnBookmark = document.getElementById('btn-bookmark');
+        const bookmarkIcon = document.getElementById('bookmark-icon');
+        const btnToggleBookmarks = document.getElementById('btn-toggle-bookmarks');
+        const btnHistory = document.getElementById('btn-history');
+        const bookmarksBar = document.getElementById('bookmarks-bar');
+        const viewport = document.getElementById('viewport');
+        const loadingBar = document.getElementById('loading-bar');
+        const securityIcon = document.getElementById('security-icon');
+
+        // Helper: Show Toast
+        let toastTimeout;
+        function showToast(message, iconClass = 'fa-solid fa-circle-info text-indigo-400') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = message;
+            document.getElementById('toast-icon').className = iconClass;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 2500);
+        }
+
+        // Helper: Save State
+        function saveBookmarks() {
+            localStorage.setItem('aether_bookmarks', JSON.stringify(bookmarks));
+        }
+        function saveHistory() {
+            localStorage.setItem('aether_history', JSON.stringify(globalHistory.slice(0, 100)));
+        }
+
+        // Helper: Trigger Loading Animation
+        function triggerLoading() {
+            loadingBar.classList.remove('animate-loading');
+            void loadingBar.offsetWidth; // trigger reflow
+            loadingBar.classList.add('animate-loading');
+            reloadIcon.classList.add('fa-spin');
+            setTimeout(() => reloadIcon.classList.remove('fa-spin'), 600);
+        }
+
+        // Helper: Parse User Input into URL or Search Query
+        function resolveUrl(input) {
+            const trimmed = input.trim();
+            if (!trimmed) return 'aether://newtab';
+            if (trimmed.startsWith('aether://')) return trimmed;
+            if (/^https?:\/\//i.test(trimmed)) return trimmed;
+            // Check if it looks like a domain (e.g., google.com, example.org)
+            if (/^([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(\/.*)?$/.test(trimmed)) {
+                return 'https://' + trimmed;
+            }
+            // Otherwise treat as search query (Wikipedia/DuckDuckGo embed-friendly search page)
+            return `aether://search?q=${encodeURIComponent(trimmed)}`;
+        }
+
+        // Helper: Get Friendly Title from URL
+        function getTitleFromUrl(url) {
+            if (url === 'aether://newtab') return 'New Tab';
+            if (url === 'aether://history') return 'History';
+            if (url === 'aether://notes') return 'Quick Notes';
+            if (url.startsWith('aether://search?q=')) {
+                const q = decodeURIComponent(url.split('q=')[1] || '');
+                return `Search: ${q}`;
+            }
+            try {
+                const u = new URL(url);
+                return u.hostname.replace(/^www\./, '');
+            } catch {
+                return url;
+            }
+        }
+
+        // Create a New Tab
+        function createTab(url = 'aether://newtab', makeActive = true) {
+            const id = nextTabId++;
+            const tab = {
+                id,
+                url,
+                title: getTitleFromUrl(url),
+                history: [url],
+                historyIndex: 0
+            };
+            tabs.push(tab);
+            if (makeActive) {
+                activeTabId = id;
+            }
+            renderTabs();
+            if (makeActive) {
+                renderActiveTab();
+            }
+        }
+
+        // Close a Tab
+        function closeTab(id, event) {
+            if (event) event.stopPropagation();
+            const idx = tabs.findIndex(t => t.id === id);
+            if (idx === -1) return;
+            tabs.splice(idx, 1);
+
+            if (tabs.length === 0) {
+                createTab('aether://newtab', true);
+                return;
+            }
+            if (activeTabId === id) {
+                const nextIdx = Math.min(idx, tabs.length - 1);
+                activeTabId = tabs[nextIdx].id;
+            }
+            renderTabs();
+            renderActiveTab();
+        }
+
+        // Get Active Tab
+        function getActiveTab() {
+            return tabs.find(t => t.id === activeTabId);
+        }
+
+        // Navigate Active Tab to URL
+        function navigateTo(rawInput, addToTabHistory = true) {
+            const tab = getActiveTab();
+            if (!tab) return;
+            const url = resolveUrl(rawInput);
+
+            if (addToTabHistory) {
+                // Truncate forward history if navigating from middle of stack
+                if (tab.historyIndex < tab.history.length - 1) {
+                    tab.history = tab.history.slice(0, tab.historyIndex + 1);
+                }
+                if (tab.history[tab.history.length - 1] !== url) {
+                    tab.history.push(url);
+                    tab.historyIndex = tab.history.length - 1;
+                }
+            }
+
+            tab.url = url;
+            tab.title = getTitleFromUrl(url);
+
+            // Log in global history if not newtab/history
+            if (url !== 'aether://newtab' && url !== 'aether://history') {
+                globalHistory.unshift({
+                    title: tab.title,
+                    url,
+                    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                    date: new Date().toLocaleDateString()
+                });
+                saveHistory();
+            }
+
+            triggerLoading();
+            renderTabs();
+            renderActiveTab();
+        }
+
+        // Render Tab Strip
+        function renderTabs() {
+            tabsContainer.innerHTML = '';
+            tabs.forEach(tab => {
+                const isActive = tab.id === activeTabId;
+                const tabEl = document.createElement('div');
+                tabEl.className = `group flex items-center gap-2 px-3 py-1.5 rounded-t-xl cursor-pointer min-w-[120px] max-w-[220px] flex-1 h-9 text-xs font-medium transition border-t border-x ${
+                    isActive
+                        ? 'bg-slate-900/90 text-white border-slate-700/70'
+                        : 'bg-slate-950/40 text-slate-400 hover:bg-slate-900/50 hover:text-slate-200 border-transparent'
+                }`;
+                tabEl.onclick = () => {
+                    activeTabId = tab.id;
+                    renderTabs();
+                    renderActiveTab();
+                };
+
+                // Favicon Icon
+                let iconHtml = '<i class="fa-solid fa-globe text-indigo-400"></i>';
+                if (tab.url === 'aether://newtab') iconHtml = '<i class="fa-solid fa-compass text-sky-400"></i>';
+                else if (tab.url === 'aether://history') iconHtml = '<i class="fa-solid fa-clock-rotate-left text-indigo-400"></i>';
+                else if (tab.url === 'aether://notes') iconHtml = '<i class="fa-solid fa-note-sticky text-emerald-400"></i>';
+                else if (tab.url.startsWith('aether://search')) iconHtml = '<i class="fa-solid fa-magnifying-glass text-amber-400"></i>';
+
+                tabEl.innerHTML = `
+                    <span class="shrink-0">${iconHtml}</span>
+                    <span class="truncate flex-1">${escapeHtml(tab.title)}</span>
+                    <button class="w-5 h-5 rounded-md flex items-center justify-center hover:bg-slate-700/80 text-slate-400 hover:text-white transition opacity-70 group-hover:opacity-100 shrink-0" title="Close tab">
+                        <i class="fa-solid fa-xmark text-[10px]"></i>
+                    </button>
+                `;
+
+                const closeBtn = tabEl.querySelector('button');
+                closeBtn.onclick = (e) => closeTab(tab.id, e);
+                tabsContainer.appendChild(tabEl);
+            });
+        }
+
+        // Render Bookmarks Bar
+        function renderBookmarks() {
+            bookmarksBar.innerHTML = '';
+            bookmarksBar.classList.toggle('hidden', !showBookmarksBar);
+            bookmarks.forEach((bm, index) => {
+                const btn = document.createElement('button');
+                btn.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-lg hover:bg-slate-800 text-slate-300 hover:text-white transition shrink-0';
+                btn.innerHTML = `<i class="${bm.icon || 'fa-solid fa-globe'} ${bm.color || 'text-sky-400'}"></i><span>${escapeHtml(bm.title)}</span>`;
+                btn.onclick = () => navigateTo(bm.url);
+                btn.oncontextmenu = (e) => {
+                    e.preventDefault();
+                    bookmarks.splice(index, 1);
+                    saveBookmarks();
+                    renderBookmarks();
+                    updateBookmarkStar();
+                    showToast('Bookmark removed');
+                };
+                bookmarksBar.appendChild(btn);
+            });
+        }
+
+        // Update Bookmark Star Icon
+        function updateBookmarkStar() {
+            const tab = getActiveTab();
+            if (!tab) return;
+            const isBookmarked = bookmarks.some(b => b.url === tab.url);
+            bookmarkIcon.className = isBookmarked ? 'fa-solid fa-star text-amber-400 text-xs' : 'fa-regular fa-star text-xs';
+        }
+
+        // Render Active Tab Content
+        function renderActiveTab() {
+            const tab = getActiveTab();
+            if (!tab) return;
+
+            // Update Omnibox & Controls
+            addressInput.value = tab.url === 'aether://newtab' ? '' : tab.url;
+            btnBack.disabled = tab.historyIndex <= 0;
+            btnForward.disabled = tab.historyIndex >= tab.history.length - 1;
+            updateBookmarkStar();
+
+            // Update Security Icon
+            if (tab.url.startsWith('https://')) {
+                securityIcon.className = 'fa-solid fa-lock text-emerald-400';
+            } else if (tab.url.startsWith('aether://')) {
+                securityIcon.className = 'fa-solid fa-shield-halved text-indigo-400';
+            } else {
+                securityIcon.className = 'fa-solid fa-triangle-exclamation text-amber-400';
+            }
+
+            // Route Content
+            if (tab.url === 'aether://newtab') {
+                renderNewTabPage();
+            } else if (tab.url === 'aether://history') {
+                renderHistoryPage();
+            } else if (tab.url === 'aether://notes') {
+                renderNotesPage();
+            } else if (tab.url.startsWith('aether://search?q=')) {
+                const query = decodeURIComponent(tab.url.split('q=')[1] || '');
+                renderSearchPage(query);
+            } else {
+                renderIframePage(tab.url);
+            }
+        }
+
+        // ==================== BUILT-IN PAGES ====================
+
+        function renderNewTabPage() {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            const dateStr = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+
+            viewport.innerHTML = `
+                <div class="h-full w-full overflow-y-auto bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950/60 flex flex-col items-center justify-center p-6">
+                    <div class="w-full max-w-2xl flex flex-col items-center text-center gap-6 -mt-8">
+                        <!-- Clock & Brand -->
+                        <div>
+                            <div class="text-5xl sm:text-7xl font-bold tracking-tight text-white drop-shadow-sm">${timeStr}</div>
+                            <div class="text-sm sm:text-base text-slate-400 mt-1">${dateStr} • Aether Web Browser</div>
+                        </div>
+
+                        <!-- Center Search Bar -->
+                        <form id="ntp-search-form" class="w-full relative">
+                            <i class="fa-solid fa-magnifying-glass absolute left-5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                            <input
+                                id="ntp-search-input"
+                                type="text"
+                                placeholder="Search anything or type a URL..."
+                                class="w-full bg-slate-900/90 border border-slate-700/80 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/20 rounded-2xl pl-12 pr-28 py-4 text-base text-white placeholder-slate-400 outline-none shadow-2xl transition"
+                            />
+                            <button type="submit" class="absolute right-2.5 top-1/2 -translate-y-1/2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium px-4 py-2 rounded-xl transition">
+                                Go
+                            </button>
+                        </form>
+
+                        <!-- Quick Access Grid -->
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full mt-2">
+                            ${[
+                                { title: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/Main_Page', icon: 'fa-book-open', bg: 'from-slate-700 to-slate-800' },
+                                { title: 'Example.com', url: 'https://example.com', icon: 'fa-globe', bg: 'from-sky-600 to-blue-700' },
+                                { title: 'Quick Notes', url: 'aether://notes', icon: 'fa-note-sticky', bg: 'from-emerald-600 to-teal-700' },
+                                { title: 'History', url: 'aether://history', icon: 'fa-clock-rotate-left', bg: 'from-indigo-600 to-purple-700' }
+                            ].map(item => `
+                                <button data-url="${item.url}" class="ntp-shortcut group bg-slate-900/70 hover:bg-slate-800/90 border border-slate-800 hover:border-slate-700 rounded-2xl p-4 flex flex-col items-center gap-2.5 transition shadow-lg">
+                                    <div class="w-11 h-11 rounded-xl bg-gradient-to-br ${item.bg} flex items-center justify-center text-white text-lg shadow-md group-hover:scale-105 transition">
+                                        <i class="fa-solid ${item.icon}"></i>
+                                    </div>
+                                    <span class="text-xs font-medium text-slate-300 group-hover:text-white">${item.title}</span>
+                                </button>
+                            `).join('')}
+                        </div>
+
+                        <p class="text-xs text-slate-500 mt-4 max-w-md">
+                            Everything opens strictly inside Aether Web Browser. Search any topic to get live in-browser results without leaving the app.
+                        </p>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('ntp-search-form').onsubmit = (e) => {
+                e.preventDefault();
+                const val = document.getElementById('ntp-search-input').value;
+                if (val.trim()) navigateTo(val);
+            };
+            viewport.querySelectorAll('.ntp-shortcut').forEach(btn => {
+                btn.onclick = () => navigateTo(btn.dataset.url);
+            });
+        }
+
+        function renderSearchPage(query) {
+            viewport.innerHTML = `
+                <div class="h-full w-full overflow-y-auto bg-slate-950 p-6 sm:p-10">
+                    <div class="max-w-3xl mx-auto">
+                        <div class="flex items-center gap-3 mb-6">
+                            <div class="w-10 h-10 rounded-xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                            </div>
+                            <div>
+                                <h1 class="text-xl font-bold text-white">Results for "${escapeHtml(query)}"</h1>
+                                <p class="text-xs text-slate-400">Opening all results internally inside Aether</p>
+                            </div>
+                        </div>
+
+                        <div id="search-results-list" class="grid gap-3">
+                            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-400 text-sm">
+                                <i class="fa-solid fa-spinner fa-spin mr-2 text-indigo-400"></i> Searching the web...
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            const resultsList = document.getElementById('search-results-list');
+
+            // Fetch live results from Wikipedia's CORS-friendly API so they render directly inside Aether
+            fetch(`https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srsearch=${encodeURIComponent(query)}`)
+                .then(res => res.json())
+                .then(data => {
+                    const results = (data.query && data.query.search) || [];
+                    if (results.length === 0) {
+                        resultsList.innerHTML = `
+                            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-400 text-sm">
+                                No direct results found for "${escapeHtml(query)}". Try another keyword.
+                            </div>
+                        `;
+                        return;
+                    }
+
+                    resultsList.innerHTML = results.map(item => {
+                        const pageUrl = `https://en.wikipedia.org/wiki/${encodeURIComponent(item.title.replace(/ /g, '_'))}`;
+                        // Strip HTML tags from snippet
+                        const cleanSnippet = item.snippet.replace(/<[^>]*>/g, '');
+                        return `
+                            <button data-url="${escapeHtml(pageUrl)}" class="internal-result text-left w-full bg-slate-900 hover:bg-slate-800/80 border border-slate-800 hover:border-indigo-500/40 rounded-2xl p-4 transition group">
+                                <div class="text-xs text-emerald-400/90 mb-0.5 truncate">${escapeHtml(pageUrl)}</div>
+                                <div class="text-sky-400 group-hover:text-sky-300 font-semibold text-base">${escapeHtml(item.title)}</div>
+                                <p class="text-xs text-slate-400 mt-1 leading-relaxed">${escapeHtml(cleanSnippet)}...</p>
+                            </button>
+                        `;
+                    }).join('');
+
+                    resultsList.querySelectorAll('.internal-result').forEach(btn => {
+                        btn.onclick = () => navigateTo(btn.dataset.url);
+                    });
+                })
+                .catch(() => {
+                    // Fallback: open Wikipedia internal search directly in iframe
+                    const fallbackUrl = `https://en.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent(query)}`;
+                    resultsList.innerHTML = `
+                        <button id="fallback-wiki-btn" class="text-left w-full bg-slate-900 hover:bg-slate-800/80 border border-slate-800 rounded-2xl p-4 transition">
+                            <div class="text-indigo-400 font-semibold">Open Wikipedia search for "${escapeHtml(query)}"</div>
+                            <p class="text-xs text-slate-400 mt-1">Click to load directly inside this tab.</p>
+                        </button>
+                    `;
+                    document.getElementById('fallback-wiki-btn').onclick = () => navigateTo(fallbackUrl);
+                });
+        }
+
+        function renderHistoryPage() {
+            viewport.innerHTML = `
+                <div class="h-full w-full overflow-y-auto bg-slate-950 p-6 sm:p-10">
+                    <div class="max-w-3xl mx-auto">
+                        <div class="flex items-center justify-between mb-6">
+                            <div>
+                                <h1 class="text-2xl font-bold text-white flex items-center gap-2.5">
+                                    <i class="fa-solid fa-clock-rotate-left text-indigo-400"></i> Browsing History
+                                </h1>
+                                <p class="text-xs text-slate-400 mt-1">${globalHistory.length} saved entries</p>
+                            </div>
+                            <button id="clear-history-btn" class="px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 text-xs font-medium transition">
+                                <i class="fa-solid fa-trash mr-1.5"></i> Clear History
+                            </button>
+                        </div>
+
+                        <div class="bg-slate-900 border border-slate-800 rounded-2xl divide-y divide-slate-800/80 overflow-hidden">
+                            ${globalHistory.length === 0
+                                ? `<div class="p-10 text-center text-slate-500 text-sm">Your browsing history is empty.</div>`
+                                : globalHistory.map(item => `
+                                    <button data-url="${escapeHtml(item.url)}" class="history-item w-full text-left px-4 py-3 hover:bg-slate-800/70 flex items-center justify-between gap-4 transition">
+                                        <div class="min-w-0">
+                                            <div class="text-sm font-medium text-slate-200 truncate">${escapeHtml(item.title)}</div>
+                                            <div class="text-xs text-slate-500 truncate">${escapeHtml(item.url)}</div>
+                                        </div>
+                                        <span class="text-[11px] text-slate-500 shrink-0">${item.time}</span>
+                                    </button>
+                                `).join('')
+                            }
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.getElementById('clear-history-btn').onclick = () => {
+                globalHistory = [];
+                saveHistory();
+                renderHistoryPage();
+                showToast('Browsing history cleared');
+            };
+            viewport.querySelectorAll('.history-item').forEach(btn => {
+                btn.onclick = () => navigateTo(btn.dataset.url);
+            });
+        }
+
+        function renderNotesPage() {
+            const savedNote = localStorage.getItem('aether_quick_notes') || '';
+            viewport.innerHTML = `
+                <div class="h-full w-full flex flex-col bg-slate-950 p-6 sm:p-10">
+                    <div class="max-w-3xl w-full mx-auto flex flex-col flex-1 gap-4">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h1 class="text-2xl font-bold text-white flex items-center gap-2.5">
+                                    <i class="fa-solid fa-note-sticky text-emerald-400"></i> Quick Notes
+                                </h1>
+                                <p class="text-xs text-slate-400 mt-1">Auto-saved locally inside your browser.</p>
+                            </div>
+                            <span id="note-status" class="text-xs text-emerald-400">Saved</span>
+                        </div>
+                        <textarea id="notes-textarea" placeholder="Write notes, URLs, or ideas here..." class="flex-1 w-full bg-slate-900 border border-slate-800 focus:border-emerald-500/60 rounded-2xl p-5 text-slate-200 placeholder-slate-500 outline-none resize-none leading-relaxed shadow-inner">${escapeHtml(savedNote)}</textarea>
+                    </div>
+                </div>
+            `;
+            const textarea = document.getElementById('notes-textarea');
+            const status = document.getElementById('note-status');
+            textarea.oninput = () => {
+                status.textContent = 'Saving...';
+                localStorage.setItem('aether_quick_notes', textarea.value);
+                setTimeout(() => { status.textContent = 'Saved'; }, 300);
+            };
+        }
+
+        function renderIframePage(url) {
+            viewport.innerHTML = `
+                <div class="w-full h-full flex flex-col bg-white relative">
+                    <iframe
+                        id="browser-frame"
+                        src="${escapeHtml(url)}"
+                        class="w-full h-full border-0 bg-white"
+                        sandbox="allow-same-origin allow-scripts allow-forms allow-modals"
+                    ></iframe>
+                </div>
+            `;
+        }
+
+        // Helper: Escape HTML to prevent XSS
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // ==================== EVENT LISTENERS ====================
+
+        newTabBtn.onclick = () => createTab('aether://newtab', true);
+
+        addressForm.onsubmit = (e) => {
+            e.preventDefault();
+            navigateTo(addressInput.value);
+            addressInput.blur();
+        };
+
+        addressInput.onfocus = () => addressInput.select();
+
+        btnBack.onclick = () => {
+            const tab = getActiveTab();
+            if (tab && tab.historyIndex > 0) {
+                tab.historyIndex--;
+                tab.url = tab.history[tab.historyIndex];
+                tab.title = getTitleFromUrl(tab.url);
+                triggerLoading();
+                renderTabs();
+                renderActiveTab();
+            }
+        };
+
+        btnForward.onclick = () => {
+            const tab = getActiveTab();
+            if (tab && tab.historyIndex < tab.history.length - 1) {
+                tab.historyIndex++;
+                tab.url = tab.history[tab.historyIndex];
+                tab.title = getTitleFromUrl(tab.url);
+                triggerLoading();
+                renderTabs();
+                renderActiveTab();
+            }
+        };
+
+        btnReload.onclick = () => {
+            triggerLoading();
+            renderActiveTab();
+        };
+
+        btnHome.onclick = () => navigateTo('aether://newtab');
+
+        btnHistory.onclick = () => navigateTo('aether://history');
+
+        btnToggleBookmarks.onclick = () => {
+            showBookmarksBar = !showBookmarksBar;
+            renderBookmarks();
+        };
+
+        btnBookmark.onclick = () => {
+            const tab = getActiveTab();
+            if (!tab || tab.url === 'aether://newtab') {
+                showToast('Navigate to a page to bookmark it');
+                return;
+            }
+            const existingIdx = bookmarks.findIndex(b => b.url === tab.url);
+            if (existingIdx >= 0) {
+                bookmarks.splice(existingIdx, 1);
+                showToast('Bookmark removed');
+            } else {
+                bookmarks.push({
+                    title: tab.title,
+                    url: tab.url,
+                    icon: 'fa-solid fa-star',
+                    color: 'text-amber-400'
+                });
+                showToast('Added to bookmarks', 'fa-solid fa-star text-amber-400');
+            }
+            saveBookmarks();
+            renderBookmarks();
+            updateBookmarkStar();
+        };
+
+        // Keyboard Shortcuts
+        window.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l') {
+                e.preventDefault();
+                addressInput.focus();
+                addressInput.select();
+            }
+        });
+
+        // Initialize Browser
+        window.onload = () => {
+            renderBookmarks();
+            createTab('aether://newtab', true);
+        };
+    </script>
+</body>
+</html>
